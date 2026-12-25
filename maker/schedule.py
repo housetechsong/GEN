@@ -1,7 +1,8 @@
 """Which model improves the module in each step, and what it is told to look at.
 
 The first five steps are the same for every photo. After them the short schedule follows: line edits by FINISHER for as long as
-the credits allow one. A photo without room for the first of these edits follows the long schedule instead.
+the credits allow one, then up to LEFTOVER_EDITS cheaper ones. A photo without room for the first of the edits by FINISHER
+follows the long schedule instead.
 """
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .prompts import text
-from .settings import CAREFUL, FINISHER, SOL
+from .settings import CAREFUL, FINISHER, JUDGE_DRAW, SOL, SURFACE_DETAIL
 
 Worker = tuple[str, str]  # model and effort
 
@@ -22,6 +23,7 @@ class Step:
     focus: str = ""
     nudges: tuple[str, ...] = ()
     angles: int = 2  # how many views the judge compares
+    draw: float = JUDGE_DRAW  # how much worse the new version may be
 
     def nudge(self, slanted: bool) -> str:
         return "".join(text(f"nudge_{name}") for name in self.nudges if slanted or name != "playbook")
@@ -32,7 +34,7 @@ FIRST = (
     Step(XHIGH, HIGH, focus="shape"),
     Step(XHIGH, HIGH, focus="materials"),
     Step(XHIGH, HIGH, nudges=("playbook",)),
-    Step(XHIGH, HIGH),
+    Step(XHIGH, HIGH, focus="surface" if SURFACE_DETAIL else ""),
     Step(XHIGH, HIGH, nudges=("playbook",)),
 )
 DETAILS = Step(XHIGH, HIGH, nudges=("details",))
@@ -40,6 +42,7 @@ DETAILS_EDIT = Step(XHIGH, HIGH, edit=True, nudges=("details",))
 LAST_EDIT = Step(XHIGH, HIGH, edit=True, nudges=("details",), angles=1)
 
 SHORT = FIRST + (Step((FINISHER, "high"), edit=True, nudges=("biggest_faults",)),) * 9
+LEFTOVER = Step(HIGH, edit=True, nudges=("biggest_faults",), draw=0.0)  # after the edits by FINISHER
 LONG = FIRST + (
     Step((SOL, "max"), XHIGH, nudges=("details", "checked_work")),
     Step((CAREFUL, "high"), edit=True, nudges=("careful_edit", "details")),

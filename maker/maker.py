@@ -24,7 +24,7 @@ from .checks.stretch import stretches_by_edits, stretches_whole_object
 from .checks.syntax import fix_module
 from .fallback import plain_shape
 from .renderer import Renderer, Service
-from .schedule import LONG, SAVINGS, SHORT, TAIL, Step
+from .schedule import LEFTOVER, LONG, SAVINGS, SHORT, TAIL, Step
 
 # After these the photo must be tried again later. Any other error ends with the best version so far.
 TRY_LATER = (APIConnectionError, CallFailed, WitnessError, ExchangePending, RenderUnavailable, *DROPPED)
@@ -76,6 +76,16 @@ def is_stretched(code: str) -> bool:
     return stretches_whole_object(code) or stretches_by_edits(code)
 
 
+def needs_repair(code: str) -> bool:
+    """Whether the last checks would repair this module or go back to an older one."""
+    try:
+        work = speed.texture_work(code)
+        slow = work is not None and work.ms >= speed.LIMIT_MS
+        return slow or speed.builds_too_long(code) or is_stretched(code)
+    except Exception:
+        return True
+
+
 def words(text: str) -> dict[str, Any]:
     return {"type": "input_text", "text": text}
 
@@ -106,6 +116,7 @@ class Maker:
         self.notes = ""  # what the judge said about the last two versions
         self.finishing = False  # the short schedule's edits by FINISHER have begun
         self.finisher_cap = s.OUTPUT_FINISHER
+        self.leftover_edits = 0  # cheap edits tried after those by FINISHER
         self.schedule, self.long = SHORT, False
         self.ended = False  # the credits do not allow the planned steps any more
         self.edit_shares: list[float] = []  # length of the edits so far, compared with the module
@@ -176,8 +187,11 @@ class Maker:
                 child = self.build(again, None, after)
         if child is None:
             return version
+        if step is LEFTOVER and needs_repair(child.code):  # the credits for a repair are gone
+            return version
         child.parent = version
-        return child if self.not_worse(version, child, s.ID_JUDGE + 10 * (index + 1), step.angles) else version
+        number = s.ID_JUDGE + 10 * (index + 1)
+        return child if self.not_worse(version, child, number, step.angles, draw=step.draw) else version
 
     def fitting_rewrite(self, version: Version, step: Step, index: int, after: Sequence[float]) -> Call | None:
         """The request for a step, with a cheaper model or a lower output cap when the credits get short."""
@@ -238,6 +252,9 @@ class Maker:
                     return SHORT[index]
                 if begun and cap >= s.FINISHER_LIGHT_NEED:
                     return replace(SHORT[index], worker=(s.FINISHER, "medium"))
+                if self.leftover_edits < s.LEFTOVER_EDITS and not needs_repair(version.code):
+                    self.leftover_edits += 1
+                    return LEFTOVER
                 return replace(SHORT[index], worker=None)
             self.schedule, self.long = LONG, True
         return self.affordable(index, version)
@@ -330,13 +347,30 @@ class Maker:
         reply = "lines" if by_line else "edits" if step.edit else "full"
         focus = self.focus(step.focus) + (order or self.notes + step.nudge(self.slanted))
         text = prompts.rewrite(reply, focus, edits.numbered(version.code) if by_line else version.code)
-        extra = [words(title), *map(pictures.part, shown), pictures.part(version.around), words(text)]
+        extra = [words(title), *map(pictures.part, shown), pictures.part(version.around)]
+        if step.focus == "surface":
+            extra += self.details(version)
+        extra.append(words(text))
         call = self.request(number, model, effort, extra, reply if step.edit else "module")
         call.kind = "edit" if step.edit else "whole"
         if model == s.SOL and effort != "max":
             call.cap = self.desk.capped(call.kind, call.cap)
         call.held = held_output(model, effort, step.edit, len(version.code) / budget.CHARS_PER_TOKEN, call.cap)
         return call
+
+    def details(self, version: Version) -> Content:
+        """Enlarged surfaces of the photo beside those of the version, seen from the side that is closer to the photo."""
+        try:
+            view = version.judged[0]
+            target = outline.Photo(self.photo).sure_mask()
+            if target is not None:
+                masks = [outline.render_mask(outline.small(judged)) for judged in version.judged]
+                fit = [outline.overlap(target, mask) if mask.any() else 0.0 for mask in masks]
+                view = version.judged[fit.index(max(fit))]
+            pairs = pictures.detail_pairs(self.square, view)
+        except Exception:
+            return []
+        return [words(prompts.text("details")), *map(pictures.part, pairs)] if pairs else []
 
     def focus(self, name: str) -> str:
         if name == "materials":
@@ -442,7 +476,15 @@ class Maker:
         cap = s.OUTPUT_ASK_FINISHER if self.finishing else s.OUTPUT_ASK
         return tuple(self.question(0, b"", b"", angle, cap).usual_cost for angle in s.JUDGE_ANGLES[:angles])
 
-    def not_worse(self, old: Version, new: Version, number: int, angles: int, cap: int = s.OUTPUT_ASK) -> bool:
+    def not_worse(
+        self,
+        old: Version,
+        new: Version,
+        number: int,
+        angles: int,
+        cap: int = s.OUTPUT_ASK,
+        draw: float = s.JUDGE_DRAW,
+    ) -> bool:
         """Asks which version is closer to the photo, once for each angle and with the order of the two changed."""
         if self.waits_to_stand and self.stands(new):
             self.waits_to_stand = False
@@ -466,7 +508,7 @@ class Maker:
                 continue
             gains.append(one - two if at == 0 else two - one)
             remarks.append((at, str(marks.get("issues", "")).strip()[:900]))
-        kept = bool(gains) and sum(gains) / len(gains) >= -s.JUDGE_DRAW
+        kept = bool(gains) and sum(gains) / len(gains) >= -draw
         self.notes = judge_notes(remarks, kept)
         return kept
 

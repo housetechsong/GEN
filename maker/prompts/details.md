@@ -1,0 +1,1 @@
+Enlarged details, one pair per picture: on the left the target, on the right about the same place of the current module. The two cameras differ a little, so compare the surface and not the exact position.

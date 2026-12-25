@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from renderer_client import RenderOptions
 
+# Our own improvements. With all of them off, the miner does the same as the round 13 winner.
+SURFACE_DETAIL = False  # the fourth rewrite works on surfaces and sees enlarged details; no clear gain on 8 photos yet
+LEFTOVER_EDITS = 2  # at most this many cheap edits by SOL after the last one by FINISHER that fits the credits
+
 # Models
 SOL = "gpt-6.2-sol"
 CAREFUL = "gpt-6.2-astra"  # small careful edits in the long schedule

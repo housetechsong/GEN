@@ -8,11 +8,12 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
-from PIL import Image
+from PIL import Image, ImageFilter
 
 SMOOTH, FINE = Image.Resampling.BILINEAR, Image.Resampling.LANCZOS
 CLOSEUP_SIDE = 1024
 VIEW_SIDES = (512, 768)  # smallest and largest close-up of a render
+DETAIL_SIDE = 640
 Box = tuple[int, int, int, int]
 
 
@@ -81,6 +82,51 @@ def beside(photo: Image.Image, view: bytes) -> bytes:
     pair.paste(photo.resize((size, size), FINE), (0, 0))
     pair.paste(right.resize((size, size)), (size + 6, 0))
     return jpeg(pair)
+
+
+def _window_sums(values: NDArray[Any], size: int) -> NDArray[Any]:
+    """The sum of the values in every square of this size."""
+    sums = np.pad(values.cumsum(axis=0).cumsum(axis=1), ((1, 0), (1, 0)))
+    return np.asarray(sums[size:, size:] - sums[:-size, size:] - sums[size:, :-size] + sums[:-size, :-size])
+
+
+def detail_pairs(photo: Image.Image, view: bytes, count: int = 3) -> list[bytes]:
+    """The parts of the photo with the most surface detail, each beside the same place of a render. `photo` is the
+    square crop of the object, and the render is cropped the same way."""
+    render = load(view)
+    box = _extent((np.asarray(render) < 250).any(axis=2))
+    mask = _object_area(photo, 0.95)
+    if box is None or mask is None:
+        return []
+    side = min(render.width, int(max(box[2] - box[0], box[3] - box[1]) * 1.16) + 2)
+    left = min(max((box[0] + box[2] - side) // 2, 0), render.width - side)
+    top = min(max((box[1] + box[3] - side) // 2, 0), render.height - side)
+    render = render.crop((left, top, left + side, top + side))
+    # Changes of brightness inside the object, without its outline
+    inner = np.asarray(Image.fromarray(mask).convert("L").filter(ImageFilter.MinFilter(9))) > 0
+    light = np.asarray(photo.convert("L").resize((512, 512), FINE), dtype=np.float32)
+    down, across = np.gradient(light)
+    strength = np.hypot(down, across).reshape(256, 2, 256, 2).mean(axis=(1, 3)) * inner
+    size = 92  # of 256
+    covered = _window_sums(mask.astype(np.float64), size) / size**2
+    score = _window_sums(np.minimum(strength, 24), size) * covered
+    pairs = []
+    for _ in range(count):
+        y, x = divmod(int(np.argmax(score)), score.shape[1])
+        if score[y, x] <= 0:
+            break
+        tiles = []
+        for source in (photo, render):
+            k = source.width / 256
+            crop = source.crop((int(x * k), int(y * k), int((x + size) * k), int((y + size) * k)))
+            tiles.append(crop.resize((DETAIL_SIDE, DETAIL_SIDE), FINE))
+        pair = Image.new("RGB", (2 * DETAIL_SIDE + 6, DETAIL_SIDE), (255, 255, 255))
+        pair.paste(tiles[0], (0, 0))
+        pair.paste(tiles[1], (DETAIL_SIDE + 6, 0))
+        pairs.append(jpeg(pair))
+        near = size * 3 // 4
+        score[max(0, y - near) : y + near, max(0, x - near) : x + near] = 0
+    return pairs
 
 
 def background(photo: bytes) -> str | None:
