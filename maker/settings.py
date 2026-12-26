@@ -23,6 +23,7 @@ MIDDLE_CAMERA = (
     12  # from this many degrees up to HIGH_CAMERA a tall standing object may lean by any of MIDDLE_LEANS, 0 = off
 )
 MIDDLE_LEANS = (0, 8, 15, 22)
+LEAN_LAST_CREDITS = True  # the last questions, about the lean, may use the credits up to budget.USABLE_HARD
 HEAL_POINTS = True  # take broken points (NaN) out of a model; one of them stops the centring and scaling
 LEFTOVER_EDITS = 2  # at most this many cheap edits by SOL after the last one by FINISHER that fits the credits
 

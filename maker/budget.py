@@ -46,12 +46,14 @@ class Budget:
         self._held_credits = 0.0
         self._lock = threading.Lock()
 
-    def allows(self, estimates: Iterable[float], keep_calls: int = 0, keep_credits: float = 0.0) -> bool:
+    def allows(
+        self, estimates: Iterable[float], keep_calls: int = 0, keep_credits: float = 0.0, *, hard: bool = False
+    ) -> bool:
         estimates = list(estimates)
         with self._lock:
             calls = self.calls + self._held_calls + len(estimates) + keep_calls
             credits = self.credits + self._held_credits + sum(estimates) + keep_credits
-        return calls <= CALLS and credits <= USABLE
+        return calls <= CALLS and credits <= (USABLE_HARD if hard else USABLE)
 
     def reserve(self, amount: float, *, hard: bool = False) -> bool:
         with self._lock:

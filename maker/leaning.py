@@ -94,7 +94,7 @@ def at(source: str, lean: int) -> str | None:
 def choose(photo: bytes, source: str, renderer: Renderer, desk: Desk) -> str:
     """The source with the best lean. It stays as it is when that is not clear or does not fit the budget."""
     upright = at(source, 0)
-    if upright is None or renderer.short_of(0) or not desk.budget.allows([], keep_calls=1):
+    if upright is None or renderer.short_of(0) or not desk.budget.allows([], keep_calls=1, hard=s.LEAN_LAST_CREDITS):
         return source
     options = _options(renderer.render(upright, s.FAR_PAIR))
     if not options:
@@ -125,7 +125,7 @@ def _camera_down(photo: bytes, desk: Desk, keep: float, standing_only: bool) -> 
     """
     text, system = prompts.text("stands"), prompts.text("stands_system")
     content = [{"type": "input_text", "text": text}, part(photo, "png")]
-    call = Call(s.ID_STANDS, s.SOL, "high", system, content, s.OUTPUT_LEAN, prompts.STANDS)
+    call = Call(s.ID_STANDS, s.SOL, "high", system, content, s.OUTPUT_LEAN, prompts.STANDS, hard=s.LEAN_LAST_CREDITS)
     if not _shorten_to_fit(call, desk, keep):
         return None
     reply = desk.send_one(call)
@@ -154,7 +154,7 @@ def _small_or_none(photo: bytes, source: str, upright: str, renderer: Renderer) 
 
 
 def _by_question(photo: bytes, source: str, options: tuple[int, ...], renderer: Renderer, desk: Desk) -> str:
-    if not desk.budget.allows([desk.kept_for_lean]):
+    if not desk.budget.allows([desk.kept_for_lean], hard=s.LEAN_LAST_CREDITS):
         return source
     leans = list(options)
     random.Random(hashlib.sha256(source.encode()).hexdigest()).shuffle(leans)
@@ -166,7 +166,7 @@ def _by_question(photo: bytes, source: str, options: tuple[int, ...], renderer: 
         sheets = {lean: _checked(renderer.render(leaned[lean], half), half.img_size) for lean in leans}
     call = Call(
         s.ID_LEAN, s.SOL, "high", prompts.text("lean_system"), _question(photo, list(sheets.values())), s.OUTPUT_LEAN,
-        answer=prompts.lean_choice(LETTERS[: len(leans)], VIEWS),
+        answer=prompts.lean_choice(LETTERS[: len(leans)], VIEWS), hard=s.LEAN_LAST_CREDITS,
     )  # fmt: skip
     if not _shorten_to_fit(call, desk):
         return source
@@ -224,7 +224,7 @@ def _shorten_to_fit(call: Call, desk: Desk, keep: float = 0.0) -> bool:
     """Lowers the output cap to the highest one that fits the credits and leaves `keep`."""
 
     def fits(cap: int) -> bool:
-        return desk.budget.allows([call.estimate(cap)], keep_credits=keep)
+        return desk.budget.allows([call.estimate(cap)], keep_credits=keep, hard=s.LEAN_LAST_CREDITS)
 
     low, high = s.OUTPUT_LEAN_LEAST, call.cap
     if fits(high):
