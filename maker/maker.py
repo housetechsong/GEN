@@ -127,11 +127,14 @@ class Maker:
     def make(self) -> str:
         closeup = pictures.closeup(self.photo)
         self.closeup = [pictures.part(closeup)] if closeup is not None else []
-        self.visible_text = self.read_text()
+        self.visible_text = self.read_text() + (self.checklist() if s.CHECKLIST else "")
         draft = self.first_draft()
         if draft is None:
             return plain_shape(self.photo)
         self.best = draft.source
+        if s.TWO_DRAFTS:
+            draft = self.closer_draft(draft)
+            self.best = draft.source
         self.face_on = self.waits_to_stand = self.should_face_on(draft)
         last = self.extra_edits(self.improve(draft))
         winner = self.without_stretch(last)
@@ -153,15 +156,31 @@ class Maker:
             (s.ID_DRAFT_AGAIN, "high", shorter),
             (s.ID_DRAFT_AGAIN + 5, "xhigh", shorter),
         )
+        if s.STRONG_DRAFT:
+            strong = self.request(s.ID_DRAFT_STRONG, s.FINISHER, "high", [])
+            strong.cap = s.OUTPUT_USUAL
+            if version := self.build(strong):
+                return version
         return next(
             (v for v in (self.build(self.request(id, s.SOL, effort, extra)) for id, effort, extra in tries) if v), None
         )
+
+    def closer_draft(self, first: Version) -> Version:
+        """The first draft or a second answer to the same request, whichever the judge finds closer to the photo."""
+        other = self.build(self.request(s.ID_DRAFT_OTHER, s.SOL, "high", []))
+        if other is None or is_stretched(other.code):
+            return first
+        closer = other if self.not_worse(first, other, s.ID_JUDGE, 2, draw=0.0) else first
+        self.notes = ""  # they are about two separate drafts, not about a change
+        return closer
 
     def improve(self, version: Version) -> Version:
         for index in range(len(SHORT)):
             if self.renderer.short_of(s.ROOM_STEPS):
                 break
-            version = self.advance(version, self.step(index, version) if index else SHORT[0], index)
+            version = self.advance(
+                version, self.step(index, version) if index or not s.FINISHER_FIRST_STEP else SHORT[0], index
+            )
             self.best = version.source
         return version
 
@@ -348,7 +367,7 @@ class Maker:
         focus = self.focus(step.focus) + (order or self.notes + step.nudge(self.slanted))
         text = prompts.rewrite(reply, focus, edits.numbered(version.code) if by_line else version.code)
         extra = [words(title), *map(pictures.part, shown), pictures.part(version.around)]
-        if step.focus == "surface":
+        if step.focus.startswith("surface"):
             extra += self.details(version)
         extra.append(words(text))
         call = self.request(number, model, effort, extra, reply if step.edit else "module")
@@ -541,6 +560,22 @@ class Maker:
                 lines.append(f'- "{text}" on {where}; colour: {colour}; style: {style}; size: {size}')
         return VISIBLE_TEXT + "\n".join(lines) if lines else ""
 
+    def checklist(self) -> str:
+        """Every part and mark that the photo shows, as an addition to the instructions."""
+        content = [words(prompts.text("checklist")), self.target, *self.closeup]
+        system, cap = prompts.text("checklist_system"), s.OUTPUT_CHECKLIST
+        reply = self.desk.send_one(Call(s.ID_CHECKLIST, s.SOL, "high", system, content, cap, prompts.CHECKLIST))
+        lines = []
+        try:
+            for item in json.loads(reply.output_text)["items"][:24] if reply is not None else []:
+                what, count, where, look = (
+                    str(item[name]).strip()[:240] for name in ("what", "count", "where", "look")
+                )
+                lines.append(f"- {what} (count: {count}); {where}; {look}")
+        except (ValueError, TypeError, KeyError, AttributeError):
+            return ""
+        return CHECKLIST + "\n".join(lines) if lines else ""
+
     def should_face_on(self, draft: Version) -> bool:
         """Whether the draft lies flat although the photo shows the broad face of a thin flat object."""
         if self.slanted or module.TILT not in draft.source:
@@ -712,6 +747,12 @@ VISIBLE_TEXT = (
     "\n\nVISIBLE TEXT IN THE PHOTO (read once from the photo, letter by letter): reproduce every item below exactly as "
     "written here, letter by letter (keep unusual spellings), in the same place, colour, style and size, and keep all "
     "of it in every version of the module; never drop text that another version had.\n"
+)
+
+CHECKLIST = (
+    "\n\nWHAT THE PHOTO SHOWS (a list made from the photo, most noticeable first): a viewer must find every item below on "
+    "the model, in the right place and number, and recognize it at first glance. The photo itself decides when the list "
+    "and the photo differ.\n"
 )
 
 

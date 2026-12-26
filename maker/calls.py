@@ -99,7 +99,7 @@ class Desk:
         accepted: list[float] = []
         fitting = []
         for call in calls:
-            kept = [] if call.id == s.ID_LEAN else [self.kept_for_lean]
+            kept = [] if call.id in (s.ID_LEAN, s.ID_STANDS) else [self.kept_for_lean]
             fitting.append(self.budget.allows([*accepted, call.full_cost, *kept]))
             if fitting[-1]:
                 accepted.append(call.full_cost)

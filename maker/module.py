@@ -16,10 +16,21 @@ def _script(name: str) -> str:
     return (HERE / name).read_text(encoding="utf-8").removesuffix("\n")
 
 
+_LAST_LINES = "  return F;\n}"
 LIBRARY = _script("library.js") + "\n\n"  # ready made parts and materials, put before every module
+if s.SMOOTH_BODIES:
+    LIBRARY = LIBRARY.replace(_LAST_LINES, "\n" + _script("fuse.js") + "\n" + _LAST_LINES)
 TILT = _script("tilt.js")  # leans low objects toward the viewer
-WRAPPER = _script("wrapper.js").replace("/*TILT*/\n", TILT)  # centres and scales the object
-WRAPPER_FINAL = _script("wrapper_final.js").replace("/*TILT*/\n", TILT)  # also measures the leaned object exactly
+
+
+def _wrapper(name: str) -> str:
+    heal, call = (_script("heal.js") + "\n", "  __heal404(THREE, root);\n") if s.HEAL_POINTS else ("", "")
+    text = _script(name).replace("/*TILT*/\n", TILT)
+    return text.replace("/*HEAL*/\n", heal).replace("/*HEAL CALL*/\n", call)
+
+
+WRAPPER = _wrapper("wrapper.js")  # centres and scales the object
+WRAPPER_FINAL = _wrapper("wrapper_final.js")  # also measures the leaned object exactly
 
 EXPORT = re.compile(r"export\s+default\s+function\s*(?:[A-Za-z_$][\w$]*\s*)?\(")
 _FENCED = re.compile(r"```(?:javascript|js|mjs)?[^\n]*\n([\s\S]*?)```")

@@ -1,0 +1,1 @@
+ A module with more than 250,000 vertices is rejected and this edit is then lost. The module may already be close to that limit, so do not raise the number of hairs, needles, copies or segments; where new geometry is needed, save as many vertices elsewhere in parts that hardly show.

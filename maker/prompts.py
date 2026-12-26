@@ -6,6 +6,8 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from . import settings
+
 HERE = Path(__file__).parent
 Schema = dict[str, Any]
 
@@ -20,6 +22,7 @@ def builder(reply: str = "module", *, slanted: bool = False, face_on: bool = Fal
     return (
         text("builder")
         .replace("<<REPLY>>", text(f"builder_reply_{reply}"))
+        .replace("<<SMOOTH>>", text("builder_smooth") + "\n" if settings.SMOOTH_BODIES else "")
         .replace("<<SLANT>>", text("builder_slant") if slanted else "")
         .replace("<<LOW OBJECT>>", text("builder_face_on" if face_on else "builder_low_object"))
         + visible_text
@@ -58,8 +61,12 @@ VISIBLE_TEXT = answer(
     "visible_text",
     texts={"type": "array", "items": record(text=STRING, where=STRING, colour=STRING, style=STRING, size=STRING)},
 )
+CHECKLIST = answer(
+    "checklist", items={"type": "array", "items": record(what=STRING, count=STRING, where=STRING, look=STRING)}
+)
 PENALTIES = answer("penalties", penalty_1={"type": "integer"}, penalty_2={"type": "integer"}, issues=STRING)
 FACE_ON = answer("face_on", answer={"type": "string", "enum": ["yes", "no"]})
+STANDS = answer("camera", camera_down={"type": "number"}, stands={"type": "boolean"}, tops={"type": "number"})
 
 
 def lean_choice(letters: str, views: tuple[str, ...]) -> Schema:

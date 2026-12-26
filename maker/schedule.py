@@ -1,6 +1,6 @@
 """Which model improves the module in each step, and what it is told to look at.
 
-The first five steps are the same for every photo. After them the short schedule follows: line edits by FINISHER for as long as
+The first steps are the same for every photo. After them the short schedule follows: line edits by FINISHER for as long as
 the credits allow one, then up to LEFTOVER_EDITS cheaper ones. A photo without room for the first of the edits by FINISHER
 follows the long schedule instead.
 """
@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .prompts import text
-from .settings import CAREFUL, FINISHER, JUDGE_DRAW, SOL, SURFACE_DETAIL
+from .settings import CAREFUL, FINISHER, FINISHER_FIRST_STEP, JUDGE_DRAW, SOL, SURFACE_DETAIL, SURFACE_EDIT
 
 Worker = tuple[str, str]  # model and effort
 
@@ -41,8 +41,10 @@ DETAILS = Step(XHIGH, HIGH, nudges=("details",))
 DETAILS_EDIT = Step(XHIGH, HIGH, edit=True, nudges=("details",))
 LAST_EDIT = Step(XHIGH, HIGH, edit=True, nudges=("details",), angles=1)
 
-SHORT = FIRST + (Step((FINISHER, "high"), edit=True, nudges=("biggest_faults",)),) * 9
-LEFTOVER = Step(HIGH, edit=True, nudges=("biggest_faults",), draw=0.0)  # after the edits by FINISHER
+FINISHING = Step((FINISHER, "high"), edit=True, nudges=("biggest_faults",))
+SURFACES = Step((FINISHER, "high"), edit=True, focus="surface_edit") if SURFACE_EDIT else FINISHING
+SHORT = FIRST[:FINISHER_FIRST_STEP] + (FINISHING, SURFACES) + (FINISHING,) * (12 - FINISHER_FIRST_STEP)
+LEFTOVER = Step(HIGH, edit=True, nudges=("biggest_faults", "keep_light"), draw=0.0)  # after the edits by FINISHER
 LONG = FIRST + (
     Step((SOL, "max"), XHIGH, nudges=("details", "checked_work")),
     Step((CAREFUL, "high"), edit=True, nudges=("careful_edit", "details")),

@@ -1,0 +1,1 @@
+You measure product photos and answer in the JSON format asked for.

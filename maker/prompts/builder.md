@@ -315,7 +315,7 @@ Geometry (all return BufferGeometry with UVs and normals):
 - `F.loft([{y, w, d, r, x, z}, ...], n)` smooth body through stacked rounded-rectangle cross-sections (bodies, bottles,
   shoes, seats, hulls, handles); r = corner radius of each section.
 - `F.blob(sx, sy, sz, amp, seed)` organic ellipsoid with noise bumps (rocks, food, animal parts, foliage clumps).
-- `F.deform(geometry, (v, i) => {...})` displace vertices of any well-segmented geometry (bend, taper, twist, dent, wave).
+<<SMOOTH>>- `F.deform(geometry, (v, i) => {...})` displace vertices of any well-segmented geometry (bend, taper, twist, dent, wave).
 - `F.noise(x, y, seed)`, `F.fbm(x, y, seed, octaves)`, `F.hash(x, y, seed)` deterministic 0..1 noise for your own code.
 
 Placement:

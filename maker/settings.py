@@ -6,6 +6,17 @@ from renderer_client import RenderOptions
 
 # Our own improvements. With all of them off, the miner does the same as the round 13 winner.
 SURFACE_DETAIL = False  # the fourth rewrite works on surfaces and sees enlarged details; no clear gain on 8 photos yet
+SMOOTH_BODIES = False  # a library function that melts simple parts into one skin; better tiger, worse bear, not proven
+# Whole rewrites before the edits by FINISHER. The winner made 5, but the last three hardly helped.
+FINISHER_FIRST_STEP = 2
+SURFACE_EDIT = False  # the second edit by FINISHER works on surfaces and sees enlarged details
+STRONG_DRAFT = False  # the first version by FINISHER instead of SOL
+CHECKLIST = False  # list every part and mark of the photo first and show the list with every request for code
+TWO_DRAFTS = False  # make two first versions and go on with the one that the judge finds closer
+TALL_LEAN = 8  # degrees that a taller object standing on the ground may lean toward the viewer at the end, 0 = never
+HIGH_CAMERA = 28  # a standing object leans by HIGH_LEAN when the photo looks down on it by this many degrees, 0 = off
+HIGH_LEAN = 22
+HEAL_POINTS = True  # take broken points (NaN) out of a model; one of them stops the centring and scaling
 LEFTOVER_EDITS = 2  # at most this many cheap edits by SOL after the last one by FINISHER that fits the credits
 
 # Models
@@ -24,6 +35,7 @@ OUTPUT_ASK = 2048  # one question to the comparing judge
 OUTPUT_ASK_FINISHER = 1024
 OUTPUT_ASK_TAIL = 2000
 OUTPUT_LEAN = 4096
+OUTPUT_CHECKLIST = 6000
 OUTPUT_LEAN_LEAST = OUTPUT_LEAN // 2
 OUTPUT_HARD_LIMIT = 46000  # nothing above this is ever sent
 SMALLEST_REWRITE = 20000
@@ -36,7 +48,6 @@ HELD_EDIT = {"high": 9000, "xhigh": 26000, "max": 26000}
 CAP_SLOPE, CAP_MARGIN, CAP_FLOOR = 1.2, 6000, 12000
 
 # Room for an edit by FINISHER
-FINISHER_FIRST_STEP = 5
 FINISHER_THINKING = 5500
 FINISHER_NEED = 11500
 FINISHER_LIGHT_NEED = 6000
@@ -49,6 +60,8 @@ EDIT_TEXT_CHARS = 2533  # length of the text around the module in an edit reques
 
 # Request ids
 ID_DRAFT = 1
+ID_DRAFT_OTHER = 2
+ID_DRAFT_STRONG = 3
 ID_DRAFT_AGAIN = 50
 ID_STEP = 100  # times the number of the step, counted from 1
 ID_REPAIR = 5000
@@ -58,8 +71,10 @@ ID_SPEED = 9770
 ID_UNSTRETCH = (9790, 9791)
 ID_FACE_ON = 9960
 ID_LEAN = 9962
+ID_STANDS = 9963
 ID_TEXT_CHECK = 9984
 ID_TEXT_READ = 9985
+ID_CHECKLIST = 9986
 
 # The comparing judge
 JUDGE_ANGLES = ("slightly left of the front", "slightly right of the front")

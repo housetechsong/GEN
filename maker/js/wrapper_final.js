@@ -304,9 +304,11 @@ function __bake404(THREE, root) {
   root.updateMatrixWorld(true);
 }
 
+/*HEAL*/
 export default function generate(THREE) {
   const root = new THREE.Group();
   root.add(__asset404(THREE));
+/*HEAL CALL*/
   if (__drawCalls404(root) > 200) __mergeByMaterial404(THREE, root);
   if (__vertices404(root) > 250000) __weld404(THREE, root);
   __shrinkTextures404(THREE, root, 4100000);

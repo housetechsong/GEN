@@ -1,4 +1,4 @@
-"""Chooses how far a low object leans toward the viewer: 0, 15, 22 or 30 degrees.
+"""Chooses how far an object leans toward the viewer: 0, 15, 22 or 30 degrees, a tall one 0 or TALL_LEAN.
 
 The wrapper leans low objects by itself. `best_by_outline` corrects that with the photo's outline. `choose` is the last step
 for a photo: it renders the possible leans and lets a model and measurements decide between them.
@@ -99,9 +99,37 @@ def choose(photo: bytes, source: str, renderer: Renderer, desk: Desk) -> str:
     options = _options(renderer.render(upright, s.FAR_PAIR))
     if not options:
         return source
+    tall = options == (0, s.TALL_LEAN)
+    looks_down = (
+        _camera_over_standing(photo, desk, 0.0 if tall else desk.kept_for_lean) if tall or s.HIGH_CAMERA else None
+    )
+    if s.HIGH_CAMERA and looks_down is not None and looks_down >= s.HIGH_CAMERA and not renderer.short_of(1):
+        leaned = at(source, s.HIGH_LEAN)
+        if leaned:
+            _checked(renderer.render(leaned, s.FRONT), s.FRONT.img_size)
+            return leaned
     if options == (0, 15):
         return _small_or_none(photo, source, upright, renderer)
+    if tall and looks_down is None:
+        return source
     return _by_question(photo, source, options, renderer, desk)
+
+
+def _camera_over_standing(photo: bytes, desk: Desk, keep: float) -> float | None:
+    """By how many degrees the photo looks down on an object that stands on its own base. None when it does not stand
+    (worn, held, floating) or when that is not known. `keep` = credits that must be left for the question after this one.
+    """
+    text, system = prompts.text("stands"), prompts.text("stands_system")
+    content = [{"type": "input_text", "text": text}, part(photo, "png")]
+    call = Call(s.ID_STANDS, s.SOL, "high", system, content, s.OUTPUT_LEAN, prompts.STANDS)
+    if not _shorten_to_fit(call, desk, keep):
+        return None
+    reply = desk.send_one(call)
+    try:
+        answer = json.loads(reply.output_text) if reply is not None else {}
+        return float(answer["camera_down"]) if answer["stands"] is True else None
+    except (ValueError, TypeError, KeyError):
+        return None
 
 
 def _small_or_none(photo: bytes, source: str, upright: str, renderer: Renderer) -> str:
@@ -173,6 +201,8 @@ def _options(pair: bytes) -> tuple[int, ...]:
         return ()
     if 0.5 <= height / wide < 0.65:
         return (0, 15)
+    if height / wide >= 0.65 and s.TALL_LEAN:
+        return (0, s.TALL_LEAN)
     return LEANS if 0.2 <= height / wide < 0.5 else ()
 
 
@@ -186,11 +216,11 @@ def _question(photo: bytes, sheets: list[bytes]) -> list[dict[str, Any]]:
     return content
 
 
-def _shorten_to_fit(call: Call, desk: Desk) -> bool:
-    """Lowers the output cap to the highest one that fits the credits."""
+def _shorten_to_fit(call: Call, desk: Desk, keep: float = 0.0) -> bool:
+    """Lowers the output cap to the highest one that fits the credits and leaves `keep`."""
 
     def fits(cap: int) -> bool:
-        return desk.budget.allows([call.estimate(cap)])
+        return desk.budget.allows([call.estimate(cap)], keep_credits=keep)
 
     low, high = s.OUTPUT_LEAN_LEAST, call.cap
     if fits(high):
