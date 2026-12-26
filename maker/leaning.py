@@ -1,4 +1,4 @@
-"""Chooses how far an object leans toward the viewer: 0, 15, 22 or 30 degrees, a tall one 0 or TALL_LEAN.
+"""Chooses how far an object leans toward the viewer: 0, 15, 22 or 30 degrees, a tall one 0, TALL_LEAN or MIDDLE_LEANS.
 
 The wrapper leans low objects by itself. `best_by_outline` corrects that with the photo's outline. `choose` is the last step
 for a photo: it renders the possible leans and lets a model and measurements decide between them.
@@ -101,7 +101,9 @@ def choose(photo: bytes, source: str, renderer: Renderer, desk: Desk) -> str:
         return source
     tall = options == (0, s.TALL_LEAN)
     looks_down = (
-        _camera_over_standing(photo, desk, 0.0 if tall else desk.kept_for_lean) if tall or s.HIGH_CAMERA else None
+        _camera_down(photo, desk, 0.0 if tall else desk.kept_for_lean, standing_only=tall)
+        if tall or s.HIGH_CAMERA
+        else None
     )
     if s.HIGH_CAMERA and looks_down is not None and looks_down >= s.HIGH_CAMERA and not renderer.short_of(1):
         leaned = at(source, s.HIGH_LEAN)
@@ -112,12 +114,14 @@ def choose(photo: bytes, source: str, renderer: Renderer, desk: Desk) -> str:
         return _small_or_none(photo, source, upright, renderer)
     if tall and looks_down is None:
         return source
+    if tall and s.MIDDLE_CAMERA and looks_down is not None and looks_down >= s.MIDDLE_CAMERA:
+        options = s.MIDDLE_LEANS
     return _by_question(photo, source, options, renderer, desk)
 
 
-def _camera_over_standing(photo: bytes, desk: Desk, keep: float) -> float | None:
-    """By how many degrees the photo looks down on an object that stands on its own base. None when it does not stand
-    (worn, held, floating) or when that is not known. `keep` = credits that must be left for the question after this one.
+def _camera_down(photo: bytes, desk: Desk, keep: float, standing_only: bool) -> float | None:
+    """By how many degrees the photo looks down on the object. None when that is not known, or with `standing_only` when
+    the object does not stand on its own base (worn, held, floating). `keep` = credits for the question after this one.
     """
     text, system = prompts.text("stands"), prompts.text("stands_system")
     content = [{"type": "input_text", "text": text}, part(photo, "png")]
@@ -127,7 +131,7 @@ def _camera_over_standing(photo: bytes, desk: Desk, keep: float) -> float | None
     reply = desk.send_one(call)
     try:
         answer = json.loads(reply.output_text) if reply is not None else {}
-        return float(answer["camera_down"]) if answer["stands"] is True else None
+        return float(answer["camera_down"]) if answer["stands"] is True or not standing_only else None
     except (ValueError, TypeError, KeyError):
         return None
 
@@ -170,7 +174,7 @@ def _by_question(photo: bytes, source: str, options: tuple[int, ...], renderer: 
     if reply is None or reply.status != "completed":
         return source
     plain, weighted = _read_answer(reply.output_text, leans)
-    best = weighted
+    best = plain if options == s.MIDDLE_LEANS else weighted
     if best == 22 and not renderer.short_of(1) and evidence.grows_past_photo(photo, sheets[15], sheets[22]):
         with renderer.keeping(1):
             now = _checked(renderer.render(source, half), half.img_size)

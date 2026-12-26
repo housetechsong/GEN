@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .prompts import text
-from .settings import CAREFUL, FINISHER, FINISHER_FIRST_STEP, JUDGE_DRAW, SOL, SURFACE_DETAIL, SURFACE_EDIT
+from .settings import CAREFUL, FINISHER, FINISHER_FIRST_STEP, JUDGE_DRAW, SHAPE_EDIT, SOL, SURFACE_DETAIL, SURFACE_EDIT
 
 Worker = tuple[str, str]  # model and effort
 
@@ -43,7 +43,8 @@ LAST_EDIT = Step(XHIGH, HIGH, edit=True, nudges=("details",), angles=1)
 
 FINISHING = Step((FINISHER, "high"), edit=True, nudges=("biggest_faults",))
 SURFACES = Step((FINISHER, "high"), edit=True, focus="surface_edit") if SURFACE_EDIT else FINISHING
-SHORT = FIRST[:FINISHER_FIRST_STEP] + (FINISHING, SURFACES) + (FINISHING,) * (12 - FINISHER_FIRST_STEP)
+SHAPES = Step((FINISHER, "high"), edit=True, nudges=("shape_first",)) if SHAPE_EDIT else FINISHING
+SHORT = FIRST[:FINISHER_FIRST_STEP] + (SHAPES, SURFACES) + (FINISHING,) * (12 - FINISHER_FIRST_STEP)
 LEFTOVER = Step(HIGH, edit=True, nudges=("biggest_faults", "keep_light"), draw=0.0)  # after the edits by FINISHER
 LONG = FIRST + (
     Step((SOL, "max"), XHIGH, nudges=("details", "checked_work")),

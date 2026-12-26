@@ -10,12 +10,19 @@ SMOOTH_BODIES = False  # a library function that melts simple parts into one ski
 # Whole rewrites before the edits by FINISHER. The winner made 5, but the last three hardly helped.
 FINISHER_FIRST_STEP = 2
 SURFACE_EDIT = False  # the second edit by FINISHER works on surfaces and sees enlarged details
+SHAPE_EDIT = False  # the first edit by FINISHER compares the shape and proportions of every main part with the photo
 STRONG_DRAFT = False  # the first version by FINISHER instead of SOL
 CHECKLIST = False  # list every part and mark of the photo first and show the list with every request for code
 TWO_DRAFTS = False  # make two first versions and go on with the one that the judge finds closer
 TALL_LEAN = 8  # degrees that a taller object standing on the ground may lean toward the viewer at the end, 0 = never
-HIGH_CAMERA = 28  # a standing object leans by HIGH_LEAN when the photo looks down on it by this many degrees, 0 = off
+HIGH_CAMERA = (
+    28  # a standing or low object leans by HIGH_LEAN when the photo looks down on it by this many degrees, 0 = off
+)
 HIGH_LEAN = 22
+MIDDLE_CAMERA = (
+    12  # from this many degrees up to HIGH_CAMERA a tall standing object may lean by any of MIDDLE_LEANS, 0 = off
+)
+MIDDLE_LEANS = (0, 8, 15, 22)
 HEAL_POINTS = True  # take broken points (NaN) out of a model; one of them stops the centring and scaling
 LEFTOVER_EDITS = 2  # at most this many cheap edits by SOL after the last one by FINISHER that fits the credits
 
